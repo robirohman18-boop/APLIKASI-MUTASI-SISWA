@@ -68,7 +68,7 @@ table.list .btn{padding:4px 9px;font-size:13px;margin:0 2px 2px 0}
   <div class="bar">
    <input type="search" id="q" placeholder="Cari nama, NISN, sekolah tujuan…">
    <select id="fs"><option value="">Semua status</option></select>
-   <button class="btn" id="baru">+ Tambah Siswa</button>
+   <button class="btn" id="baru">+ Tambah Siswa</button><button class="btn g" id="simpanSemua">💾 Simpan ke Spreadsheet</button>
   </div>
   <div class="scroll"><table class="list"><thead><tr><th>No</th><th>Nama</th><th>NISN</th><th>Kelas</th><th>Sekolah Tujuan</th><th>Tgl Surat</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="rows"></tbody></table></div>
  </div>
@@ -521,18 +521,22 @@ async function impor(file){
 /* ---------- database Google Spreadsheet ---------- */
 const GKEY=KEY+'_sheet';
 let sibuk=false,lagi=false,tunda=0;
-const cfg=()=>{try{return JSON.parse(localStorage.getItem(GKEY))||{}}catch(e){return{}}};
+const DIWEB=!!(window.google&&google.script&&google.script.run);
+let kotor=false;
+const cfg=()=>{if(DIWEB)return{url:'web'};try{return JSON.parse(localStorage.getItem(GKEY))||{}}catch(e){return{}}};
 function ginfo(t){$('#ginfo').textContent=t;$('#gstat').textContent=cfg().url?t:''}
-function jadwalSinkron(){if(!cfg().url)return;clearTimeout(tunda);tunda=setTimeout(sinkron,1500)}
+function jadwalSinkron(){if(!cfg().url)return;kotor=true;clearTimeout(tunda);tunda=setTimeout(sinkron,1500)}
 const semua=()=>[...db.siswa.map(s=>({...s,hapus:''})),...db.sampah.map(s=>({...s,hapus:'ya'}))];
 async function sinkron(){
  const c=cfg();if(!c.url)return ginfo('Belum terhubung ke Spreadsheet.');
  if(sibuk){lagi=true;return}
  sibuk=true;ginfo('Spreadsheet: menyinkronkan…');
  try{
-  /* text/plain agar browser tidak meminta preflight CORS */
-  const r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({siswa:semua()})});
-  const j=await r.json();if(!j.ok)throw Error(j.pesan||'ditolak');
+  const kirimData=JSON.stringify({siswa:semua()});
+  const j=DIWEB?JSON.parse(await new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no).sinkron(kirimData)))
+   /* text/plain agar browser tidak meminta preflight CORS */
+   :await(await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:kirimData})).json();
+  if(!j.ok)throw Error(j.pesan||'ditolak');
   const lokal=new Map(semua().map(s=>[s.id,s])),hasil=[];
   for(const g of j.siswa){
    const l=lokal.get(g.id);lokal.delete(g.id);
@@ -546,9 +550,18 @@ async function sinkron(){
   const bersih=({hapus,...s})=>s;
   db.siswa=hasil.filter(s=>!s.hapus&&s.nama).map(bersih);db.sampah=hasil.filter(s=>s.hapus).map(bersih);
   await simpan(true);render();
+  if(!lagi)kotor=false;
   ginfo(`Spreadsheet: tersinkron ${new Date().toLocaleTimeString('id-ID')} — aplikasi ${db.siswa.length} siswa, Spreadsheet ${j.siswa.filter(s=>!s.hapus&&s.nama).length} siswa`);
  }catch(e){ginfo('Spreadsheet: gagal ('+(e instanceof TypeError||e instanceof SyntaxError?'periksa internet, alamat, dan akses "Anyone"':e.message)+'). Data tetap aman di komputer ini.')}
  sibuk=false;if(lagi){lagi=false;jadwalSinkron()}
+}
+async function simpanSemua(){
+ await simpan(true);
+ if(!cfg().url){tab('ei');return pesan('Spreadsheet belum terhubung. Isi alamat Web App dulu.',6000)}
+ pesan('Menyimpan ke Spreadsheet…',20000);
+ while(sibuk)await new Promise(r=>setTimeout(r,200));
+ await sinkron();
+ pesan($('#ginfo').textContent.includes('tersinkron')?'✔ Semua data sudah tersimpan di Spreadsheet':'BELUM terkirim ke Spreadsheet. Data aman di perangkat ini, coba lagi saat internet aktif.',7000);
 }
 function hasil(t){const h=$('#ghasil');h.hidden=false;h.textContent=t}
 async function tesKoneksi(){
@@ -574,6 +587,10 @@ function cekData(){
  hasil(out.length?`${out.length} dari ${db.siswa.length} data perlu diperbaiki:\n${out.join('\n')}`:`Semua ${db.siswa.length} data lengkap dan tidak ada NISN ganda.`);
 }
 function pasangSheet(){
+ $('#simpanSemua').onclick=simpanSemua;
+ window.addEventListener('beforeunload',e=>{if(kotor){e.preventDefault();e.returnValue=''}});
+ if(DIWEB){for(const x of ['#gurl','#gsave','#gtes','#goff']){const el=$(x);(el.closest('label')||el).hidden=true}
+  const k=$('#gurl').closest('.card');k.querySelector('p').textContent='Aplikasi ini dibuka lewat tautan web, jadi semua isian dari HP maupun PC otomatis tersimpan di Spreadsheet.';k.querySelector('details').hidden=true}
  $('#gtes').onclick=tesKoneksi;$('#gcek').onclick=cekData;
  $('#gurl').value=cfg().url||'';
  $('#gsave').onclick=()=>{const url=$('#gurl').value.trim();
@@ -640,7 +657,7 @@ async function mulai(){
   if(o.nisn&&!/^\d{10}$/.test(o.nisn)&&!confirm('NISN biasanya 10 angka. Tetap simpan?'))return;
   const dobel=o.nisn&&db.siswa.find(x=>x.nisn===o.nisn&&x.id!==editId);if(dobel&&!confirm(`NISN sama dengan ${dobel.nama}. Tetap simpan?`))return;
   o.ubah=Date.now();if(editId)Object.assign(db.siswa.find(x=>x.id===editId),o);else db.siswa.push({id:uid(),...o});
-  await simpan();render();tab('data');pesan('Data tersimpan')};
+  await simpan();render();tab('data');pesan('Data tersimpan');if(cfg().url)simpanSemua()};
  $('#fs2').onsubmit=async e=>{e.preventDefault();for(const[k,v]of new FormData(e.target))db.set[k]=v;await simpan();render();pesan('Pengaturan tersimpan')};
  $('#fs2').onchange=async e=>{if(e.target.id!=='flogo'||!e.target.files[0])return;try{const b=await createImageBitmap(e.target.files[0]);const c=document.createElement('canvas');c.width=240;c.height=275;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,240,275);const r=Math.min(240/b.width,275/b.height);g.drawImage(b,(240-b.width*r)/2,(275-b.height*r)/2,b.width*r,b.height*r);db.set.logo=c.toDataURL('image/jpeg',.9);await simpan();render();pesan('Logo diganti')}catch(x){pesan('Gambar tidak bisa dibaca')}};
  $('#ssiswa').onchange=$('#sjenis').onchange=preview;
