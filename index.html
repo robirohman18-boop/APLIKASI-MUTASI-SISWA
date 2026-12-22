@@ -130,7 +130,7 @@ const FIELDS=[
  ['tujuan','Sekolah Tujuan'],['tkec','Kecamatan Tujuan'],['tkab','Kabupaten/Kota Tujuan'],['tprov','Provinsi Tujuan'],['alasan','Alasan Pindah'],
  ['#Surat'],
  ['tgl','Tanggal Surat','date'],['nourut','Nomor Urut Surat (mis. 076)'],['bulan','Bulan Romawi (kosong = ikut tanggal)','select',['',...ROM]],['status','Status','select',STATUS],
- ['#Balasan sekolah tujuan (boleh kosong)'],
+ ['#Balasan sekolah tujuan (arsip saja, tidak dicetak di surat)'],
  ['tstatus','Status Sekolah Tujuan','select',['','Negeri','Swasta']],['talamat','Alamat Sekolah Tujuan'],['tdesa','Desa/Kelurahan'],['tglterima','Diterima Tanggal','date'],['dikelas','Diterima di Kelas']
 ];
 const COLS=FIELDS.filter(f=>f[1]);
@@ -200,13 +200,12 @@ function halaman(j,s){
  const lahir=`${v('tempat')}, ${tglIndo(s.lahir)||'....................'}`;
  if(j==='pindah'){
   const tuj=[v('tujuan'),s.tkec&&'Kecamatan '+s.tkec,s.tkab&&'Kabupaten/Kota '+s.tkab,s.tprov&&'Provinsi '+s.tprov].filter(Boolean).join(' ');
-  const isi=(k,x)=>[k,x||titik.slice(0,60)];
   return[{t:'kop'},...judul('SURAT KETERANGAN PINDAH SEKOLAH','Nomor : '+nomor(s,'')),G(),P(buka,{align:'justify'}),G(3),F(dasar),
   P('Sesuai surat permohonan pindah sekolah oleh orang tua / wali siswa'),F([['Nama',v('ortu')],['Pekerjaan',v('kerja')],['Alamat',v('alamat')]]),G(3),
   P(`Telah mengajukan pindah ke ${tuj} dengan alasan ${v('alasan')}.`,{align:'justify'}),P('Bersama ini kami sertakan Buku Laporan Pendidikan (RAPORT) yang bersangkutan dan surat permohonan pindah dari orang tua / wali siswa.',{align:'justify'}),
   ...ttd(s),G(4),P('Setelah masuk dan diterima di sekolah ini, isian di bawah ini harap diisi dan dikembalikan kepada kami.'),P('-'.repeat(120),{nowrap:1}),
-  F([isi('Nama Siswa',s.tglterima&&s.nama),isi('Nama Sekolah',s.tglterima&&s.tujuan),isi('Status Sekolah',s.tstatus),isi('Alamat',s.talamat),isi('Desa/Kelurahan',s.tdesa),isi('Kecamatan',s.tglterima&&s.tkec),isi('Kabupaten/Kota',s.tglterima&&s.tkab),isi('Provinsi',s.tglterima&&s.tprov),isi('Diterima tanggal',tglIndo(s.tglterima)),isi('Di Kelas',s.dikelas)],{lw:40}),
-  P(s.tglterima?`${s.tkab||'................'}, ${tglIndo(s.tglterima)}`:'................, ...................... '+s.tgl.slice(0,4),{ind:100}),P('Kepala Sekolah',{ind:100}),G(18),P('...............................',{ind:100})];
+  F(['Nama Siswa','Nama Sekolah','Status Sekolah','Alamat','Desa/Kelurahan','Kecamatan','Kabupaten/Kota','Provinsi','Diterima tanggal','Di Kelas'].map(k=>[k,titik.slice(0,60)]),{lw:40}),
+  P('................, ................................',{ind:100}),P('Kepala Sekolah',{ind:100}),G(18),P('...............................',{ind:100})];
  }
  if(j==='nisn')return[{t:'kop'},...judul('SURAT KETERANGAN NISN','Nomor : '+nomor(s,'.C')),G(),P(buka,{align:'justify'}),G(),F([...dasar,['Alamat',v('alamat')]]),G(),
   P('Telah mendapatkan Nomor Induk Siswa Nasional (NISN) bernomor :'),G(),P(v('nisn'),{align:'center',b:1,u:1,size:18}),G(),P('Demikian surat keterangan ini dibuat dan diberikan agar digunakan sebagaimana mestinya.',{align:'justify'}),...ttd(s)];
