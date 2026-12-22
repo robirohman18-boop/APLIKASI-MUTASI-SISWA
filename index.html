@@ -10,7 +10,6 @@ body{margin:0;font:15px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;background:#
 header{background:#14466b;color:#fff;padding:12px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 header img{height:46px;background:#fff;border-radius:6px;padding:3px}
 header h1{font-size:18px;margin:0}header small{opacity:.85}
-#status{margin-left:auto;font-size:13px;text-align:right}
 nav{display:flex;gap:4px;background:#0f3654;padding:0 12px;overflow-x:auto}
 nav button{background:none;border:0;color:#cfe0ee;padding:11px 14px;cursor:pointer;font:inherit;white-space:nowrap;border-bottom:3px solid transparent}
 nav button.on{color:#fff;border-bottom-color:#ffc43d}
@@ -53,7 +52,7 @@ table.list .btn{padding:4px 9px;font-size:13px;margin:0 2px 2px 0}
 <header>
  <img id="hlogo" alt="Logo">
  <div><h1>Aplikasi Siswa Pindah Sekolah</h1><small id="hsek"></small></div>
- <div id="status"></div>
+ <div style="margin-left:auto;text-align:right;font-size:13px"><div id="status"></div><div id="gstat"></div></div>
 </header>
 <nav id="nav">
  <button data-t="data" class="on">Data Siswa</button>
@@ -94,6 +93,16 @@ table.list .btn{padding:4px 9px;font-size:13px;margin:0 2px 2px 0}
  <div class="card"><h2>Impor data</h2>
   <p>Pilih file Excel (.xlsx), Word (.docx, atau .doc yang berformat Word baru), PDF hasil ekspor aplikasi ini, atau cadangan .json. Data dengan NISN yang sama diperbarui, bukan digandakan.</p>
   <div class="bar"><input type="file" id="imp" accept=".xlsx,.docx,.doc,.pdf,.json" style="max-width:420px"><button class="btn s" id="tpl">Unduh template Excel kosong</button></div></div>
+ <div class="card"><h2>Database Google Spreadsheet</h2>
+  <p>Isi dengan alamat Web App dan kata sandi dari Google Apps Script (file <b>Code.gs</b>). Data tersinkron otomatis antar komputer/HP yang memakai alamat dan kata sandi yang sama.</p>
+  <div class="grid"><label>Alamat Web App (berakhiran /exec)<input id="gurl" placeholder="https://script.google.com/macros/s/…/exec"></label><label>Kata Sandi (KUNCI)<input id="gkey" type="password"></label></div>
+  <div class="bar" style="margin-top:10px"><button class="btn g" id="gsave">Hubungkan &amp; Sinkronkan</button><button class="btn" id="gsync">Sinkronkan Sekarang</button><button class="btn s" id="goff">Putuskan</button></div>
+  <small id="ginfo"></small>
+  <details><summary>Cara memasang (sekali saja)</summary><ol>
+   <li>Buat Google Spreadsheet baru, lalu buka menu <b>Ekstensi → Apps Script</b>.</li>
+   <li>Hapus isinya, tempel seluruh isi <b>Code.gs</b>, ganti nilai <b>KUNCI</b>, lalu Simpan.</li>
+   <li>Klik <b>Deploy → New deployment</b>, pilih jenis <b>Web app</b>. Execute as: <b>Me</b>. Who has access: <b>Anyone</b>.</li>
+   <li>Izinkan akses, salin alamat Web App, tempel di atas.</li></ol></details></div>
  <div class="card"><h2>Cadangan (agar data tidak hilang)</h2>
   <div class="note">Data tersimpan otomatis di browser komputer ini. Data itu <b>bisa hilang</b> jika riwayat/data situs dibersihkan, browser diganti, atau komputer rusak. Simpan file cadangan secara rutin ke flashdisk atau Google Drive.</div>
   <div class="bar"><button class="btn" id="bk">Unduh cadangan (.json)</button><button class="btn g" id="auto">Aktifkan simpan otomatis ke file</button></div>
@@ -144,7 +153,7 @@ async function muat(){
  if(best){db={...db,...best,set:{...DEF,...best.set}}}
  try{fileHandle=await idbDo('readonly',s=>s.get('file'))||null}catch(e){}
 }
-async function simpan(){
+async function simpan(dariSheet){
  db.siswa.forEach(s=>{if(!s.tgl)s.tgl=hariIni()});
  db.waktu=Date.now();let ok=0;
  try{localStorage.setItem(KEY,JSON.stringify(db));ok++}catch(e){}
@@ -152,6 +161,7 @@ async function simpan(){
  let file=false;
  if(fileHandle){try{if(await fileHandle.queryPermission({mode:'readwrite'})==='granted'){const w=await fileHandle.createWritable();await w.write(JSON.stringify(db,null,1));await w.close();file=true}}catch(e){}}
  info(ok,file);
+ if(!dariSheet)jadwalSinkron();
  if(!ok&&!file)pesan('PERINGATAN: data tidak bisa disimpan di browser ini. Segera unduh cadangan!',9000);
 }
 function info(ok=1,file=false){
@@ -492,7 +502,7 @@ function gabung(baru){
  for(const n of baru){
   const s=rapikan(n);if(!s.nama)continue;
   const lama=db.siswa.find(x=>s.nisn&&x.nisn?x.nisn===s.nisn:x.nama.toLowerCase()===s.nama.toLowerCase()&&(x.induk||'')===(s.induk||''));
-  if(lama){Object.assign(lama,s);ubah++}else{db.siswa.push({id:uid(),status:STATUS[0],...s});tambah++}
+  if(lama){Object.assign(lama,s,{ubah:Date.now()});ubah++}else{db.siswa.push({id:uid(),status:STATUS[0],...s,ubah:Date.now()});tambah++}
  }
  return[tambah,ubah];
 }
@@ -506,6 +516,50 @@ async function impor(file){
   if(!list?.length)throw Error('Tidak ada data siswa yang dikenali di file ini');
   const[t,u]=gabung(list);await simpan();render();pesan(`Impor selesai: ${t} data baru, ${u} diperbarui.`,6000);
  }catch(e){pesan('Gagal impor: '+e.message,8000)}
+}
+
+/* ---------- database Google Spreadsheet ---------- */
+const GKEY=KEY+'_sheet';
+let sibuk=false,lagi=false,tunda=0;
+const cfg=()=>{try{return JSON.parse(localStorage.getItem(GKEY))||{}}catch(e){return{}}};
+function ginfo(t){$('#ginfo').textContent=t;$('#gstat').textContent=cfg().url?t:''}
+function jadwalSinkron(){if(!cfg().url)return;clearTimeout(tunda);tunda=setTimeout(sinkron,1500)}
+const semua=()=>[...db.siswa.map(s=>({...s,hapus:''})),...db.sampah.map(s=>({...s,hapus:'ya'}))];
+async function sinkron(){
+ const c=cfg();if(!c.url)return ginfo('Belum terhubung ke Spreadsheet.');
+ if(sibuk){lagi=true;return}
+ sibuk=true;ginfo('Spreadsheet: menyinkronkan…');
+ try{
+  /* text/plain agar browser tidak meminta preflight CORS */
+  const r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({kunci:c.key,siswa:semua()})});
+  const j=await r.json();if(!j.ok)throw Error(j.pesan||'ditolak');
+  const lokal=new Map(semua().map(s=>[s.id,s])),hasil=[];
+  for(const g of j.siswa){
+   const l=lokal.get(g.id);lokal.delete(g.id);
+   /* diubah di komputer ini selagi menunggu jawaban: pertahankan */
+   if(l&&(+l.ubah||0)>(+g.ubah||0)){hasil.push(l);lagi=true}
+   else hasil.push({...rapikan(g),id:g.id,ubah:+g.ubah,hapus:g.hapus});
+  }
+  for(const s of lokal.values()){ /* digabung server (NISN sama) atau baru ditambah */
+   if(j.ganti[s.id])continue;hasil.push(s);lagi=true}
+  if(j.ganti[editId])editId=j.ganti[editId];
+  const bersih=({hapus,...s})=>s;
+  db.siswa=hasil.filter(s=>!s.hapus&&s.nama).map(bersih);db.sampah=hasil.filter(s=>s.hapus).map(bersih);
+  await simpan(true);render();
+  ginfo('Spreadsheet: tersinkron '+new Date().toLocaleTimeString('id-ID'));
+ }catch(e){ginfo('Spreadsheet: gagal ('+(e instanceof TypeError||e instanceof SyntaxError?'periksa internet, alamat, dan akses "Anyone"':e.message)+'). Data tetap aman di komputer ini.')}
+ sibuk=false;if(lagi){lagi=false;jadwalSinkron()}
+}
+function pasangSheet(){
+ $('#gurl').value=cfg().url||'';$('#gkey').value=cfg().key||'';
+ $('#gsave').onclick=()=>{const url=$('#gurl').value.trim(),key=$('#gkey').value;
+  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)||!key)return pesan('Isi alamat Web App (berakhiran /exec) dan kata sandinya');
+  try{localStorage.setItem(GKEY,JSON.stringify({url,key}))}catch(e){return pesan('Browser tidak mengizinkan penyimpanan')}sinkron()};
+ $('#gsync').onclick=sinkron;
+ $('#goff').onclick=()=>{localStorage.removeItem(GKEY);$('#gurl').value=$('#gkey').value='';ginfo('Sambungan diputus. Data di komputer dan di Spreadsheet tidak dihapus.')};
+ window.addEventListener('online',jadwalSinkron);
+ setInterval(()=>{if(!document.hidden&&cfg().url)sinkron()},120000);
+ sinkron();
 }
 
 /* ---------- antarmuka ---------- */
@@ -555,12 +609,12 @@ async function mulai(){
   const s=db.siswa.find(x=>x.id===id);
   if(a==='edit'){editId=id;buatForm(s);tab('form')}
   if(a==='surat'){$('#ssiswa').value=id;tab('surat')}
-  if(a==='hapus'&&confirm(`Hapus data ${s.nama}?`)){db.siswa=db.siswa.filter(x=>x!==s);db.sampah.unshift(s);await simpan();render()}
-  if(a==='pulih'){const i=db.sampah.findIndex(x=>x.id===id);db.siswa.push(...db.sampah.splice(i,1));await simpan();render()}
+  if(a==='hapus'&&confirm(`Hapus data ${s.nama}?`)){db.siswa=db.siswa.filter(x=>x!==s);s.ubah=Date.now();db.sampah.unshift(s);await simpan();render()}
+  if(a==='pulih'){const i=db.sampah.findIndex(x=>x.id===id);const p=db.sampah.splice(i,1)[0];p.ubah=Date.now();db.siswa.push(p);await simpan();render()}
  });
  $('#f').onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));for(const k in o)o[k]=o[k].trim();if(!o.nama)return pesan('Nama wajib diisi');
   const dobel=o.nisn&&db.siswa.find(x=>x.nisn===o.nisn&&x.id!==editId);if(dobel&&!confirm(`NISN sama dengan ${dobel.nama}. Tetap simpan?`))return;
-  if(editId)Object.assign(db.siswa.find(x=>x.id===editId),o);else db.siswa.push({id:uid(),...o});
+  o.ubah=Date.now();if(editId)Object.assign(db.siswa.find(x=>x.id===editId),o);else db.siswa.push({id:uid(),...o});
   await simpan();render();tab('data');pesan('Data tersimpan')};
  $('#fs2').onsubmit=async e=>{e.preventDefault();for(const[k,v]of new FormData(e.target))db.set[k]=v;await simpan();render();pesan('Pengaturan tersimpan')};
  $('#fs2').onchange=async e=>{if(e.target.id!=='flogo'||!e.target.files[0])return;try{const b=await createImageBitmap(e.target.files[0]);const c=document.createElement('canvas');c.width=240;c.height=275;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,240,275);const r=Math.min(240/b.width,275/b.height);g.drawImage(b,(240-b.width*r)/2,(275-b.height*r)/2,b.width*r,b.height*r);db.set.logo=c.toDataURL('image/jpeg',.9);await simpan();render();pesan('Logo diganti')}catch(x){pesan('Gambar tidak bisa dibaca')}};
@@ -589,6 +643,7 @@ async function mulai(){
   }catch(x){}
  };
  /* sinkron jika dibuka di dua tab */
+ pasangSheet();
  window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){db=JSON.parse(e.newValue);render()}});
 }
 mulai();
