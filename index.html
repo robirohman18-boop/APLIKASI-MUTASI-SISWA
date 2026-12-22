@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Aplikasi Siswa Pindah Sekolah</title>
+<title>Aplikasi Mutasi Siswa</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;background:#eef2f6;color:#1c2733}
@@ -54,13 +54,14 @@ table.list .btn{padding:4px 9px;font-size:13px;margin:0 2px 2px 0}
 <body>
 <header>
  <img id="hlogo" alt="Logo">
- <div><h1>Aplikasi Siswa Pindah Sekolah</h1><small id="hsek"></small></div>
+ <div><h1>Aplikasi Mutasi Siswa</h1><small id="hsek"></small></div>
  <div style="margin-left:auto;text-align:right;font-size:13px"><div id="status"></div><div id="gstat"></div></div>
 </header>
 <nav id="nav">
- <button data-t="data" class="on">Data Siswa</button>
- <button data-t="form">Input / Edit</button>
- <button data-t="surat">Cetak Surat</button>
+ <button data-t="data" class="on">Siswa Keluar</button>
+ <button data-t="form">Input Keluar</button>
+ <button data-t="surat">Surat Keluar</button>
+ <button data-t="terima" style="border-bottom:4px solid #1d7a46">✚ Siswa Diterima</button>
  <button data-t="ei">Ekspor / Impor</button>
  <button data-t="set">Pengaturan</button>
 </nav>
@@ -90,6 +91,16 @@ table.list .btn{padding:4px 9px;font-size:13px;margin:0 2px 2px 0}
   </div>
  </div>
  <div class="scroll" id="preview"></div>
+</section>
+<section id="terima">
+ <div class="noprint">
+  <form class="card" id="tf" autocomplete="off" style="border-top:5px solid #1d7a46"></form>
+  <div class="card"><h2>Daftar Siswa Diterima (Mutasi Masuk)</h2>
+   <div class="bar"><input type="search" id="tq" placeholder="Cari nama, NISN, sekolah asal…"><button class="btn g" id="txx">Ekspor Excel</button><button class="btn r" id="txp">Ekspor PDF</button></div>
+   <div class="scroll"><table class="list"><thead><tr><th>No</th><th>Nama</th><th>NISN</th><th>Kelas</th><th>Sekolah Asal</th><th>Tgl Surat</th><th>Aksi</th></tr></thead><tbody id="trows"></tbody></table></div></div>
+  <div class="card"><div class="bar"><select id="tsiswa"></select><button class="btn" id="tcetak">Cetak</button><button class="btn r" id="tpdf">Unduh PDF</button><button class="btn b" id="tdoc">Unduh Word</button></div></div>
+ </div>
+ <div class="scroll" id="tprev"></div>
 </section>
 <section id="ei">
  <div class="card"><h2>Ekspor rekap data siswa</h2>
@@ -138,12 +149,12 @@ const FIELDS=[
  ['tstatus','Status Sekolah Tujuan','select',['','Negeri','Swasta']],['talamat','Alamat Sekolah Tujuan'],['tdesa','Desa/Kelurahan'],['tglterima','Diterima Tanggal','date'],['dikelas','Diterima di Kelas']
 ];
 const COLS=FIELDS.filter(f=>f[1]);
-const SETF=[['pemda','Baris 1 Kop'],['dinas','Baris 2 Kop'],['sekolah','Nama Sekolah di Kop'],['alamat','Alamat Sekolah'],['kota','Kota di Kop'],['singkat','Nama Singkat Sekolah'],['kec','Kecamatan'],['kab','Kabupaten'],['prov','Provinsi'],['ttd','Tempat Tanda Tangan'],['kepsek','Nama Kepala Sekolah'],['nip','NIP Kepala Sekolah'],['klas','Kode Klasifikasi Surat'],['kode','Kode Sekolah di Nomor Surat'],['kadis','Tujuan Validasi NISN'],['kadiskota','Kota Tujuan Validasi']];
-const DEF={pemda:'PEMERINTAH KABUPATEN BEKASI',dinas:'DINAS PENDIDIKAN',sekolah:'SD NEGERI CIBUNTU 01',alamat:'Jl. Raya Setu Kp. Cibuntu Ds. Cibuntu Kec. Cibitung',kota:'B E K A S I',singkat:'SDN Cibuntu 01',kec:'Cibitung',kab:'Bekasi',prov:'Jawa Barat',ttd:'Cibitung',kepsek:'Hj. MAMAS SUHERTI, S.Pd., M.Pd',nip:'19701024 199103 2 003',klas:'421',kode:'SD.CBT01',kadis:'Kepala Dinas Pendidikan Kabupaten Bekasi',kadiskota:'Cikarang Pusat Kab. Bekasi',logo:''};
+const SETF=[['pemda','Baris 1 Kop'],['dinas','Baris 2 Kop'],['sekolah','Nama Sekolah di Kop'],['alamat','Alamat Sekolah'],['kota','Kota di Kop'],['singkat','Nama Singkat Sekolah'],['kec','Kecamatan'],['kab','Kabupaten'],['prov','Provinsi'],['ttd','Tempat Tanda Tangan'],['kepsek','Nama Kepala Sekolah'],['nip','NIP Kepala Sekolah'],['klas','Kode Klasifikasi Surat'],['kode','Kode Sekolah di Nomor Surat'],['kadis','Tujuan Validasi NISN'],['kadiskota','Kota Tujuan Validasi'],['tklas','Kode Klasifikasi Surat Diterima'],['tkode','Kode Sekolah Surat Diterima']];
+const DEF={tklas:'400.3.5.09',tkode:'SD-32',pemda:'PEMERINTAH KABUPATEN BEKASI',dinas:'DINAS PENDIDIKAN',sekolah:'SD NEGERI CIBUNTU 01',alamat:'Jl. Raya Setu Kp. Cibuntu Ds. Cibuntu Kec. Cibitung',kota:'B E K A S I',singkat:'SDN Cibuntu 01',kec:'Cibitung',kab:'Bekasi',prov:'Jawa Barat',ttd:'Cibitung',kepsek:'Hj. MAMAS SUHERTI, S.Pd., M.Pd',nip:'19701024 199103 2 003',klas:'421',kode:'SD.CBT01',kadis:'Kepala Dinas Pendidikan Kabupaten Bekasi',kadiskota:'Cikarang Pusat Kab. Bekasi',logo:''};
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let db={v:1,waktu:0,siswa:[],sampah:[],set:{...DEF},cadang:0}, editId=null, fileHandle=null;
+let db={v:1,waktu:0,siswa:[],sampah:[],set:{...DEF},terima:[],cadang:0}, editId=null, fileHandle=null;
 
 /* ---------- penyimpanan: localStorage + IndexedDB + file ---------- */
 const KEY='siswaPindah_v1';
@@ -433,17 +444,17 @@ function rekapDocx(){
  db.siswa.forEach((s,i)=>{body+=wp('')+wp(`${i+1}. ${s.nama}`,{b:1})+wtable([['Kolom','Isi'],...COLS.map(([k,l,t])=>[l,t==='date'?tglIndo(s[k]):s[k]||''])],[70,150],true,{head:1,size:10})+wp('')});
  return docx(body,true);
 }
-function xlsx(rows){
+function xlsx(rows,cols=COLS,sheet='Siswa Pindah'){
  const col=i=>(i>=26?String.fromCharCode(64+Math.floor(i/26)):'')+String.fromCharCode(65+i%26);
- const data=[COLS.map(c=>c[1]),...rows.map(s=>COLS.map(([k,,t])=>t==='date'?tglIndo(s[k]):s[k]||''))];
+ const data=[cols.map(c=>c[1]),...rows.map(s=>cols.map(([k,,t])=>t==='date'?tglIndo(s[k]):s[k]||''))];
  const R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',M='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
  return zip([
  ['[Content_Types].xml',HEAD+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
  ['_rels/.rels',HEAD+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
- ['xl/workbook.xml',HEAD+`<workbook xmlns="${M}" xmlns:r="${R}"><sheets><sheet name="Siswa Pindah" sheetId="1" r:id="r1"/></sheets></workbook>`],
+ ['xl/workbook.xml',HEAD+`<workbook xmlns="${M}" xmlns:r="${R}"><sheets><sheet name="${sheet}" sheetId="1" r:id="r1"/></sheets></workbook>`],
  ['xl/_rels/workbook.xml.rels',HEAD+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="r2" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
  ['xl/styles.xml',HEAD+`<styleSheet xmlns="${M}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E8F5"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf numFmtId="49" applyNumberFormat="1"/></cellXfs></styleSheet>`],
- ['xl/worksheets/sheet1.xml',HEAD+`<worksheet xmlns="${M}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols>${COLS.map((_,i)=>`<col min="${i+1}" max="${i+1}" width="24" style="2" customWidth="1"/>`).join('')}</cols><sheetData>${data.map((r,i)=>`<row r="${i+1}">${r.map((v,j)=>`<c r="${col(j)}${i+1}" s="${i?2:1}" t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`]
+ ['xl/worksheets/sheet1.xml',HEAD+`<worksheet xmlns="${M}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols>${cols.map((_,i)=>`<col min="${i+1}" max="${i+1}" width="24" style="2" customWidth="1"/>`).join('')}</cols><sheetData>${data.map((r,i)=>`<row r="${i+1}">${r.map((v,j)=>`<c r="${col(j)}${i+1}" s="${i?2:1}" t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`]
  ]);
 }
 
@@ -523,12 +534,13 @@ function gabung(baru){
 async function impor(file){
  try{
   const buf=await file.arrayBuffer(),ext=file.name.split('.').pop().toLowerCase();let list;
-  if(ext==='json'){const j=JSON.parse(dec.decode(buf));if(!valid(j))throw Error('Bukan file cadangan aplikasi ini');list=j.siswa;if(j.set&&confirm('Pulihkan juga pengaturan sekolah dari cadangan?'))db.set={...DEF,...j.set}}
+  if(ext==='json'){const j=JSON.parse(dec.decode(buf));if(!valid(j))throw Error('Bukan file cadangan aplikasi ini');list=j.siswa;gabungT(j.terima);if(j.set&&confirm('Pulihkan juga pengaturan sekolah dari cadangan?'))db.set={...DEF,...j.set}}
   else if(ext==='pdf'){const m=new TextDecoder('latin1').decode(buf).match(/%SISWADATA:([A-Za-z0-9+\/=]+)/);if(!m)throw Error('PDF ini bukan hasil ekspor aplikasi. Gunakan PDF dari aplikasi ini, atau impor versi Word/Excel.');list=JSON.parse(dec.decode(b64bytes(','+m[1]))).siswa}
   else if(ext==='xlsx')list=await impXlsx(buf);
   else{if(new Uint8Array(buf,0,1)[0]!==0x50)throw Error('File .doc format lama. Buka di Word lalu Simpan Sebagai .docx');list=await impDocx(buf)}
+  if(ext==='json'&&!list.length){await simpan();render();renderT();return pesan('Cadangan dipulihkan')}
   if(!list?.length)throw Error('Tidak ada data siswa yang dikenali di file ini');
-  const[t,u]=gabung(list);await simpan();render();pesan(`Impor selesai: ${t} data baru, ${u} diperbarui.`,6000);
+  const[t,u]=gabung(list);await simpan();render();renderT();pesan(`Impor selesai: ${t} data baru, ${u} diperbarui.`,6000);
  }catch(e){pesan('Gagal impor: '+e.message,8000)}
 }
 
@@ -693,7 +705,7 @@ async function mulai(){
    if(!fileHandle||await fileHandle.queryPermission({mode:'readwrite'})==='granted'||await fileHandle.requestPermission({mode:'readwrite'})!=='granted'){
     fileHandle=await showSaveFilePicker({suggestedName:'Data Siswa Pindah.json',types:[{description:'Data',accept:{'application/json':['.json']}}]});
     /* file cadangan lama yang dipilih: gabungkan dulu agar tidak tertimpa */
-    try{const j=JSON.parse(await(await fileHandle.getFile()).text());if(valid(j))gabung(j.siswa)}catch(x){}
+    try{const j=JSON.parse(await(await fileHandle.getFile()).text());if(valid(j)){gabung(j.siswa);gabungT(j.terima)}}catch(x){}
     await idbDo('readwrite',s=>s.put(fileHandle,'file'));
    }
    await simpan();render();pesan('Simpan otomatis ke file aktif');
@@ -701,9 +713,66 @@ async function mulai(){
  };
  /* sinkron jika dibuka di dua tab */
  pasangSheet();
- window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){db=JSON.parse(e.newValue);render()}});
+ window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){db=JSON.parse(e.newValue);db.terima=db.terima||[];render();renderT()}});
 }
-mulai();
+/* ---------- SISWA DITERIMA (mutasi masuk), terpisah dari siswa keluar ---------- */
+const TF=[['nama','Nama Siswa *'],['tempat','Tempat Lahir'],['lahir','Tanggal Lahir','date'],['nisn','NISN'],['jk','Jenis Kelamin','select',['','Laki-Laki','Perempuan']],['kelas','Kelas','select',['','I','II','III','IV','V','VI']],['asal','Asal Sekolah'],['asalkec','Kecamatan Sekolah Asal'],['tgl','Tanggal Surat','date'],['nourut','Nomor Urut Surat (mis. 078)']];
+const SYARAT=['Surat pindah dari sekolah asal','Surat mutasi Dapodik','Surat Keterangan NISN','Fotokopi Akte Kelahiran','Fotokopi KK','Fotokopi KTP Orang Tua','Raport Siswa'];
+let tId=null;
+function gabungT(l){for(const s of l||[]){const i=db.terima.findIndex(x=>x.id===s.id);if(i<0)db.terima.push(s);else if((s.ubah||0)>(db.terima[i].ubah||0))db.terima[i]=s}}
+function nomorT(s){const S=db.set,[y,m]=(s.tgl||hariIni()).split('-');return `${S.tklas}/${s.nourut||'......'}/${S.tkode}/${ROM[m-1]}/${y}`}
+function suratT(s){
+ const S=db.set,v=k=>s[k]||'....................';
+ return[[{t:'kop'},...judul('SURAT KETERANGAN','Nomor : '+nomorT(s)),G(),
+  P(`Yang bertandatangan di bawah ini Kepala Sekolah ${S.singkat} Kecamatan ${S.kec} Kabupaten ${S.kab} Provinsi ${S.prov}, menerangkan bahwa:`,{align:'justify'}),G(),
+  F([['Nama',String(v('nama')).toUpperCase(),1],['TTL',`${v('tempat')}, ${tglIndo(s.lahir)||'....................'}`],['NISN',v('nisn')],['Jenis Kelamin',v('jk')],['Kelas',s.kelas?`${s.kelas} (${KELAS[s.kelas]})`:v('kelas')],['Asal Sekolah',v('asal')+(s.asalkec?' Kecamatan '+s.asalkec:'')]]),G(),
+  P(`Bahwa ${S.singkat} Kecamatan ${S.kec} Kabupaten ${S.kab} Provinsi ${S.prov} menerima peserta didik di atas dengan memenuhi persyaratan sebagai berikut :`,{align:'justify'}),G(),
+  ...SYARAT.map((x,i)=>P(`${i+1}.  ${x}`,{ind:6})),G(),
+  P('Demikian Surat Keterangan ini dibuat dengan sesungguhnya dan sebenar-benarnya untuk dapat dipergunakan sebagaimana mestinya.',{align:'justify'}),...ttd({...s,tgl:s.tgl||hariIni()})]];
+}
+const pilihT=()=>db.terima.find(x=>x.id===$('#tsiswa').value)||{};
+function previewT(){$('#tprev').innerHTML=html(suratT(pilihT()));const z=Math.min(1,($('#tprev').clientWidth||800)/815);document.querySelectorAll('#tprev .paper').forEach(p=>p.style.zoom=z)}
+function formT(s){
+ if(!s){tId=null;const max=Math.max(0,...db.terima.map(x=>parseInt(x.nourut)||0));s={tgl:hariIni(),nourut:max?String(max+1).padStart(3,'0'):''}}
+ $('#tf').innerHTML=`<h2>${tId?'Edit':'Input'} Siswa Diterima</h2><div class="grid">`+TF.map(([k,l,t,o])=>`<label>${l}`+(t==='select'?`<select name="${k}">${o.map(x=>`<option${x===(s[k]||'')?' selected':''}>${x}</option>`).join('')}</select>`:`<input name="${k}" type="${t||'text'}" value="${esc(s[k]||'')}">`)+'</label>').join('')+'</div><div class="bar" style="margin-top:14px"><button class="btn g">Simpan Siswa Diterima</button><button type="button" class="btn s" id="tbatal">Kosongkan</button></div>';
+}
+function renderT(){
+ const q=$('#tq').value.toLowerCase(),cur=$('#tsiswa').value;
+ $('#trows').innerHTML=db.terima.filter(s=>[s.nama,s.nisn,s.asal].join(' ').toLowerCase().includes(q)).map((s,i)=>`<tr><td>${i+1}</td><td><b>${esc(s.nama)}</b></td><td>${esc(s.nisn)}</td><td>${esc(s.kelas)}</td><td>${esc(s.asal)}</td><td>${esc(tglIndo(s.tgl))}</td><td>${['surat','edit','hapus'].map(a=>`<button type="button" class="btn${a==='hapus'?' r':''}" data-ta="${a}" data-id="${esc(s.id)}">${a[0].toUpperCase()+a.slice(1)}</button>`).join('')}</td></tr>`).join('')||'<tr><td colspan="7">Belum ada data siswa diterima.</td></tr>';
+ $('#tsiswa').innerHTML=db.terima.map(s=>`<option value="${esc(s.id)}">${esc(s.nama)}</option>`).join('')||'<option value="">(blanko kosong)</option>';
+ if(db.terima.some(s=>s.id===cur))$('#tsiswa').value=cur;
+ previewT();
+}
+function pasangT(){
+ db.terima=db.terima||[];formT();renderT();
+ $('#nav').addEventListener('click',e=>{if(e.target.dataset.t==='terima')renderT()});
+ $('#tq').oninput=renderT;$('#tsiswa').onchange=previewT;
+ $('#terima').addEventListener('click',async e=>{
+  if(e.target.id==='tbatal')return formT();
+  const a=e.target.dataset.ta,s=db.terima.find(x=>x.id===e.target.dataset.id);if(!a||!s)return;
+  if(a==='edit'){tId=s.id;formT(s);$('#tf').scrollIntoView()}
+  if(a==='surat'){$('#tsiswa').value=s.id;previewT();$('#tprev').scrollIntoView()}
+  if(a==='hapus'&&confirm(`Hapus data ${s.nama}?`)){db.terima=db.terima.filter(x=>x!==s);await simpan();formT();renderT()}
+ });
+ $('#tf').onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));for(const k in o)o[k]=o[k].trim();
+  if(!o.nama)return pesan('Nama wajib diisi');
+  if(o.nisn&&!/^\d{10}$/.test(o.nisn)&&!confirm('NISN biasanya 10 angka. Tetap simpan?'))return;
+  o.ubah=Date.now();const id=tId||uid();if(tId)Object.assign(db.terima.find(x=>x.id===tId),o);else db.terima.push({id,...o});
+  await simpan();formT();renderT();$('#tsiswa').value=id;previewT();pesan('Siswa diterima tersimpan')};
+ $('#tcetak').onclick=()=>{previewT();window.print()};
+ const nm=x=>namaFile(`Surat Siswa Diterima ${pilihT().nama||'blanko'}`)+x;
+ $('#tpdf').onclick=async()=>unduh(nm('.pdf'),await pdfSurat(suratT(pilihT()),null),'application/pdf');
+ $('#tdoc').onclick=()=>unduh(nm('.docx'),docx(docxBlocks(suratT(pilihT()))),'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+ const ada=()=>db.terima.length||(pesan('Belum ada data siswa diterima'),false);
+ $('#txx').onclick=()=>ada()&&unduh(`Rekap Siswa Diterima ${hariIni()}.xlsx`,xlsx(db.terima,TF.map(([k,l,t])=>[k,l.replace(' *',''),t]),'Siswa Diterima'),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+ $('#txp').onclick=async()=>{if(!ada())return;
+  const w=[10,50,30,26,14,66,34,58],head=['No','Nama','NISN','L/P','Kelas','Tempat, Tgl Lahir','Tgl Surat','Asal Sekolah'],d=pdfDoc(330,215),L=12*PT;let y;
+  const baru=()=>{d.page();y=para(d,L,12*PT,306*PT,'REKAP DATA SISWA DITERIMA - '+db.set.sekolah,{align:'center',b:1,size:13})+8;y+=pdfRow(d,L,y,head,w,9,1)};
+  baru();
+  db.terima.forEach((s,i)=>{const r=[i+1,s.nama,s.nisn,(s.jk||'')[0],s.kelas,[s.tempat,tglIndo(s.lahir)].filter(Boolean).join(', '),tglIndo(s.tgl),s.asal].map(x=>String(x??''));if(y+rowHeight(r,w,9)>203*PT)baru();y+=pdfRow(d,L,y,r,w,9,0,'left',1)});
+  unduh(`Rekap Siswa Diterima ${hariIni()}.pdf`,await d.out(),'application/pdf')};
+}
+mulai().then(pasangT);
 </script>
 </body>
 </html>
