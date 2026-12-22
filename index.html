@@ -94,14 +94,14 @@ table.list .btn{padding:4px 9px;font-size:13px;margin:0 2px 2px 0}
   <p>Pilih file Excel (.xlsx), Word (.docx, atau .doc yang berformat Word baru), PDF hasil ekspor aplikasi ini, atau cadangan .json. Data dengan NISN yang sama diperbarui, bukan digandakan.</p>
   <div class="bar"><input type="file" id="imp" accept=".xlsx,.docx,.doc,.pdf,.json" style="max-width:420px"><button class="btn s" id="tpl">Unduh template Excel kosong</button></div></div>
  <div class="card"><h2>Database Google Spreadsheet</h2>
-  <p>Isi dengan alamat Web App dan kata sandi dari Google Apps Script (file <b>Code.gs</b>). Data tersinkron otomatis antar komputer/HP yang memakai alamat dan kata sandi yang sama.</p>
-  <div class="grid"><label>Alamat Web App (berakhiran /exec)<input id="gurl" placeholder="https://script.google.com/macros/s/…/exec"></label><label>Kata Sandi (KUNCI)<input id="gkey" type="password"></label></div>
+  <p>Isi dengan alamat Web App dari Google Apps Script (file <b>Code.gs</b>). Data tersinkron otomatis antar komputer/HP yang memakai alamat yang sama. <b>Alamat ini membuka seluruh data siswa, jangan disebarkan.</b></p>
+  <div class="grid"><label>Alamat Web App (berakhiran /exec)<input id="gurl" placeholder="https://script.google.com/macros/s/…/exec"></label></div>
   <div class="bar" style="margin-top:10px"><button class="btn g" id="gsave">Hubungkan &amp; Sinkronkan</button><button class="btn" id="gsync">Sinkronkan Sekarang</button><button class="btn b" id="gtes">Tes Koneksi</button><button class="btn b" id="gcek">Cek Data</button><button class="btn s" id="goff">Putuskan</button></div>
   <div class="note" id="ghasil" hidden style="white-space:pre-line"></div>
   <small id="ginfo"></small>
   <details><summary>Cara memasang (sekali saja)</summary><ol>
    <li>Buat Google Spreadsheet baru, lalu buka menu <b>Ekstensi → Apps Script</b>.</li>
-   <li>Hapus isinya, tempel seluruh isi <b>Code.gs</b>, ganti nilai <b>KUNCI</b>, lalu Simpan.</li>
+   <li>Hapus isinya, tempel seluruh isi <b>Code.gs</b>, lalu Simpan.</li>
    <li>Klik <b>Deploy → New deployment</b>, pilih jenis <b>Web app</b>. Execute as: <b>Me</b>. Who has access: <b>Anyone</b>.</li>
    <li>Izinkan akses, salin alamat Web App, tempel di atas.</li></ol></details></div>
  <div class="card"><h2>Cadangan (agar data tidak hilang)</h2>
@@ -532,7 +532,7 @@ async function sinkron(){
  sibuk=true;ginfo('Spreadsheet: menyinkronkan…');
  try{
   /* text/plain agar browser tidak meminta preflight CORS */
-  const r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({kunci:c.key,siswa:semua()})});
+  const r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({siswa:semua()})});
   const j=await r.json();if(!j.ok)throw Error(j.pesan||'ditolak');
   const lokal=new Map(semua().map(s=>[s.id,s])),hasil=[];
   for(const g of j.siswa){
@@ -560,7 +560,7 @@ async function tesKoneksi(){
  try{
   const j=await(await fetch(url+'?tes=1')).json();
   if(!j.aplikasi)throw new SyntaxError();
-  hasil(!j.sheet?'Script tidak menempel pada Spreadsheet. Buat ulang lewat menu Ekstensi → Apps Script di dalam Spreadsheet.':!j.kunciSiap?'Terhubung, tetapi KUNCI di Code.gs belum diganti (minimal 8 karakter). Ganti, simpan, lalu deploy versi baru.':`Alamat BENAR. Terhubung ke Spreadsheet "${j.sheet}". Sekarang isi kata sandi lalu klik Hubungkan & Sinkronkan.`);
+  hasil(!j.sheet?'Script tidak menempel pada Spreadsheet. Buat ulang lewat menu Ekstensi → Apps Script di dalam Spreadsheet.':`Alamat BENAR. Terhubung ke Spreadsheet "${j.sheet}". Sekarang klik Hubungkan & Sinkronkan.`);
  }catch(e){hasil('Gagal terhubung. Periksa:\n1. Internet aktif.\n2. Who has access = Anyone.\n3. Code.gs versi terbaru sudah ditempel dan disimpan.\n4. Deploy → Manage deployments → ikon pensil → Version: New version → Deploy.')}
 }
 function cekData(){
@@ -576,12 +576,12 @@ function cekData(){
 }
 function pasangSheet(){
  $('#gtes').onclick=tesKoneksi;$('#gcek').onclick=cekData;
- $('#gurl').value=cfg().url||'';$('#gkey').value=cfg().key||'';
- $('#gsave').onclick=()=>{const url=$('#gurl').value.trim(),key=$('#gkey').value;
-  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)||!key)return pesan('Isi alamat Web App (berakhiran /exec) dan kata sandinya');
-  try{localStorage.setItem(GKEY,JSON.stringify({url,key}))}catch(e){return pesan('Browser tidak mengizinkan penyimpanan')}sinkron()};
+ $('#gurl').value=cfg().url||'';
+ $('#gsave').onclick=()=>{const url=$('#gurl').value.trim();
+  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url))return pesan('Isi alamat Web App (berakhiran /exec)');
+  try{localStorage.setItem(GKEY,JSON.stringify({url}))}catch(e){return pesan('Browser tidak mengizinkan penyimpanan')}sinkron()};
  $('#gsync').onclick=sinkron;
- $('#goff').onclick=()=>{localStorage.removeItem(GKEY);$('#gurl').value=$('#gkey').value='';ginfo('Sambungan diputus. Data di komputer dan di Spreadsheet tidak dihapus.')};
+ $('#goff').onclick=()=>{localStorage.removeItem(GKEY);$('#gurl').value='';ginfo('Sambungan diputus. Data di komputer dan di Spreadsheet tidak dihapus.')};
  window.addEventListener('online',jadwalSinkron);
  setInterval(()=>{if(!document.hidden&&cfg().url)sinkron()},120000);
  sinkron();
