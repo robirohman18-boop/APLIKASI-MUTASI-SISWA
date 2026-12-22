@@ -96,7 +96,8 @@ table.list .btn{padding:4px 9px;font-size:13px;margin:0 2px 2px 0}
  <div class="card"><h2>Database Google Spreadsheet</h2>
   <p>Isi dengan alamat Web App dan kata sandi dari Google Apps Script (file <b>Code.gs</b>). Data tersinkron otomatis antar komputer/HP yang memakai alamat dan kata sandi yang sama.</p>
   <div class="grid"><label>Alamat Web App (berakhiran /exec)<input id="gurl" placeholder="https://script.google.com/macros/s/…/exec"></label><label>Kata Sandi (KUNCI)<input id="gkey" type="password"></label></div>
-  <div class="bar" style="margin-top:10px"><button class="btn g" id="gsave">Hubungkan &amp; Sinkronkan</button><button class="btn" id="gsync">Sinkronkan Sekarang</button><button class="btn s" id="goff">Putuskan</button></div>
+  <div class="bar" style="margin-top:10px"><button class="btn g" id="gsave">Hubungkan &amp; Sinkronkan</button><button class="btn" id="gsync">Sinkronkan Sekarang</button><button class="btn b" id="gtes">Tes Koneksi</button><button class="btn b" id="gcek">Cek Data</button><button class="btn s" id="goff">Putuskan</button></div>
+  <div class="note" id="ghasil" hidden style="white-space:pre-line"></div>
   <small id="ginfo"></small>
   <details><summary>Cara memasang (sekali saja)</summary><ol>
    <li>Buat Google Spreadsheet baru, lalu buka menu <b>Ekstensi → Apps Script</b>.</li>
@@ -546,11 +547,35 @@ async function sinkron(){
   const bersih=({hapus,...s})=>s;
   db.siswa=hasil.filter(s=>!s.hapus&&s.nama).map(bersih);db.sampah=hasil.filter(s=>s.hapus).map(bersih);
   await simpan(true);render();
-  ginfo('Spreadsheet: tersinkron '+new Date().toLocaleTimeString('id-ID'));
+  ginfo(`Spreadsheet: tersinkron ${new Date().toLocaleTimeString('id-ID')} — aplikasi ${db.siswa.length} siswa, Spreadsheet ${j.siswa.filter(s=>!s.hapus&&s.nama).length} siswa`);
  }catch(e){ginfo('Spreadsheet: gagal ('+(e instanceof TypeError||e instanceof SyntaxError?'periksa internet, alamat, dan akses "Anyone"':e.message)+'). Data tetap aman di komputer ini.')}
  sibuk=false;if(lagi){lagi=false;jadwalSinkron()}
 }
+function hasil(t){const h=$('#ghasil');h.hidden=false;h.textContent=t}
+async function tesKoneksi(){
+ const url=$('#gurl').value.trim();
+ if(!url)return hasil('Alamat Web App belum diisi.');
+ if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url))return hasil('Alamat salah. Harus diawali https://script.google.com/ dan berakhiran /exec (bukan alamat Spreadsheet dan bukan /dev).');
+ hasil('Menguji…');
+ try{
+  const j=await(await fetch(url+'?tes=1')).json();
+  if(!j.aplikasi)throw new SyntaxError();
+  hasil(!j.sheet?'Script tidak menempel pada Spreadsheet. Buat ulang lewat menu Ekstensi → Apps Script di dalam Spreadsheet.':!j.kunciSiap?'Terhubung, tetapi KUNCI di Code.gs belum diganti (minimal 8 karakter). Ganti, simpan, lalu deploy versi baru.':`Alamat BENAR. Terhubung ke Spreadsheet "${j.sheet}". Sekarang isi kata sandi lalu klik Hubungkan & Sinkronkan.`);
+ }catch(e){hasil('Gagal terhubung. Periksa:\n1. Internet aktif.\n2. Who has access = Anyone.\n3. Code.gs versi terbaru sudah ditempel dan disimpan.\n4. Deploy → Manage deployments → ikon pensil → Version: New version → Deploy.')}
+}
+function cekData(){
+ const n={},out=[];db.siswa.forEach(s=>s.nisn&&(n[s.nisn]=(n[s.nisn]||0)+1));
+ for(const s of db.siswa){
+  const m=[];
+  if(!s.nisn)m.push('NISN kosong');else{if(!/^\d{10}$/.test(s.nisn))m.push('NISN bukan 10 angka');if(n[s.nisn]>1)m.push('NISN ganda')}
+  const k=[['induk','Nomor Induk'],['jk','Jenis Kelamin'],['kelas','Kelas'],['lahir','Tanggal Lahir'],['ortu','Orang Tua'],['tujuan','Sekolah Tujuan'],['nourut','Nomor Surat']].filter(([x])=>!s[x]).map(x=>x[1]);
+  if(k.length)m.push('belum diisi: '+k.join(', '));
+  if(m.length)out.push(`• ${s.nama}: ${m.join('; ')}`);
+ }
+ hasil(out.length?`${out.length} dari ${db.siswa.length} data perlu diperbaiki:\n${out.join('\n')}`:`Semua ${db.siswa.length} data lengkap dan tidak ada NISN ganda.`);
+}
 function pasangSheet(){
+ $('#gtes').onclick=tesKoneksi;$('#gcek').onclick=cekData;
  $('#gurl').value=cfg().url||'';$('#gkey').value=cfg().key||'';
  $('#gsave').onclick=()=>{const url=$('#gurl').value.trim(),key=$('#gkey').value;
   if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)||!key)return pesan('Isi alamat Web App (berakhiran /exec) dan kata sandinya');
@@ -613,6 +638,7 @@ async function mulai(){
   if(a==='pulih'){const i=db.sampah.findIndex(x=>x.id===id);const p=db.sampah.splice(i,1)[0];p.ubah=Date.now();db.siswa.push(p);await simpan();render()}
  });
  $('#f').onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));for(const k in o)o[k]=o[k].trim();if(!o.nama)return pesan('Nama wajib diisi');
+  if(o.nisn&&!/^\d{10}$/.test(o.nisn)&&!confirm('NISN biasanya 10 angka. Tetap simpan?'))return;
   const dobel=o.nisn&&db.siswa.find(x=>x.nisn===o.nisn&&x.id!==editId);if(dobel&&!confirm(`NISN sama dengan ${dobel.nama}. Tetap simpan?`))return;
   o.ubah=Date.now();if(editId)Object.assign(db.siswa.find(x=>x.id===editId),o);else db.siswa.push({id:uid(),...o});
   await simpan();render();tab('data');pesan('Data tersimpan')};
