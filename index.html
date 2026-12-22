@@ -145,6 +145,7 @@ async function muat(){
  try{fileHandle=await idbDo('readonly',s=>s.get('file'))||null}catch(e){}
 }
 async function simpan(){
+ db.siswa.forEach(s=>{if(!s.tgl)s.tgl=hariIni()});
  db.waktu=Date.now();let ok=0;
  try{localStorage.setItem(KEY,JSON.stringify(db));ok++}catch(e){}
  try{await idbDo('readwrite',s=>s.put(db,'db'));ok++}catch(e){}
@@ -194,7 +195,7 @@ function halaman(j,s){
   P(`Telah mengajukan pindah ke ${tuj} dengan alasan ${v('alasan')}.`,{align:'justify'}),P('Bersama ini kami sertakan Buku Laporan Pendidikan (RAPORT) yang bersangkutan dan surat permohonan pindah dari orang tua / wali siswa.',{align:'justify'}),
   ...ttd(s),G(4),P('Setelah masuk dan diterima di sekolah ini, isian di bawah ini harap diisi dan dikembalikan kepada kami.'),P('-'.repeat(120),{nowrap:1}),
   F([isi('Nama Siswa',s.tglterima&&s.nama),isi('Nama Sekolah',s.tglterima&&s.tujuan),isi('Status Sekolah',s.tstatus),isi('Alamat',s.talamat),isi('Desa/Kelurahan',s.tdesa),isi('Kecamatan',s.tglterima&&s.tkec),isi('Kabupaten/Kota',s.tglterima&&s.tkab),isi('Provinsi',s.tglterima&&s.tprov),isi('Diterima tanggal',tglIndo(s.tglterima)),isi('Di Kelas',s.dikelas)],{lw:40}),
-  P('................, ...................... '+(s.tgl||'').slice(0,4),{ind:100}),P('Kepala Sekolah',{ind:100}),G(18),P('...............................',{ind:100})];
+  P(s.tglterima?`${s.tkab||'................'}, ${tglIndo(s.tglterima)}`:'................, ...................... '+s.tgl.slice(0,4),{ind:100}),P('Kepala Sekolah',{ind:100}),G(18),P('...............................',{ind:100})];
  }
  if(j==='nisn')return[{t:'kop'},...judul('SURAT KETERANGAN NISN','Nomor : '+nomor(s,'.C')),G(),P(buka,{align:'justify'}),G(),F([...dasar,['Alamat',v('alamat')]]),G(),
   P('Telah mendapatkan Nomor Induk Siswa Nasional (NISN) bernomor :'),G(),P(v('nisn'),{align:'center',b:1,u:1,size:18}),G(),P('Demikian surat keterangan ini dibuat dan diberikan agar digunakan sebagaimana mestinya.',{align:'justify'}),...ttd(s)];
@@ -212,7 +213,7 @@ function halaman(j,s){
   {t:'table',w:[34,28,45,68],size:11,rows:[['Tanggal','Kelas yang ditinggalkan','Sebab-sebab Keluar atau atas permintaan (tertulis)','Tanda Tangan Kepala Sekolah, Stempel Sekolah, dan Tanda Tangan Orang Tua/Wali'],
   [tglIndo(s.tgl),kelasT(s.kelas),s.alasan||'',[`${S.ttd}, ${tglIndo(s.tgl)}`,'Kepala Sekolah','','','',S.kepsek,'NIP. '+S.nip,'','Orang Tua/Wali','','','',s.ortu||'_____________________']],kosong,kosong]}];
 }
-const surat=(j,s)=>j==='semua'?['pindah','nisn','baik','validasi','rapor'].map(k=>halaman(k,s)):[halaman(j,s)];
+const surat=(j,s0,s={...s0,tgl:s0.tgl||hariIni()})=>j==='semua'?['pindah','nisn','baik','validasi','rapor'].map(k=>halaman(k,s)):[halaman(j,s)];
 const logo=()=>db.set.logo||LOGO;
 const kopLines=()=>{const S=db.set;return[[S.pemda,12,1],[S.dinas,14,1],[S.sekolah,18,1],[S.alamat,10,0],[S.kota,10,0]]};
 
@@ -539,6 +540,7 @@ function buatSet(){$('#fs2').innerHTML='<h2>Identitas sekolah (tampil di semua s
 
 async function mulai(){
  await muat();
+ if(db.siswa.some(s=>!s.tgl))await simpan();
  $('#fs').innerHTML+=STATUS.map(s=>`<option>${s}</option>`).join('');
  $('#sjenis').innerHTML=Object.entries(JENIS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
  buatForm();buatSet();render();info();
